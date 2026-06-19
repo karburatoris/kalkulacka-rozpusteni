@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kalkulačka rozpuštění ztráty</title>
+<style>
+  :root {
+    --bg: #f3f5f8;
+    --card: #ffffff;
+    --ink: #1c2430;
+    --muted: #66718a;
+    --line: #dce1ea;
+    --brand: #1f6feb;
+    --brand-dark: #1858c4;
+    --good: #1a7f4b;
+    --good-bg: #e7f6ee;
+    --warn: #b4690e;
+    --warn-bg: #fdf3e3;
+    --loss: #c0392b;
+    --loss-bg: #fdecea;
+    /* frakce */
+    --f1: #0f766e;  --f1-bg: #e2f3f1;   /* řezaná – tyrkysová */
+    --f2: #6d28d9;  --f2-bg: #efe9fc;   /* jemně řezaná – fialová */
+    --radius: 12px;
+    --shadow: 0 1px 2px rgba(20,30,50,.07), 0 4px 16px rgba(20,30,50,.05);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.35;
+    -webkit-font-smoothing: antialiased;
+    font-size: 14px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 14px 16px 22px; }
+
+  header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  header h1 { font-size: 1.25rem; margin: 0; }
+  header p { margin: 0; color: var(--muted); font-size: .85rem; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 13px 15px;
+    margin-bottom: 12px;
+  }
+  .card h2 {
+    font-size: .95rem;
+    margin: 0 0 11px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card h2 .badge {
+    font-size: .7rem; font-weight: 800; background: var(--brand); color: #fff;
+    border-radius: 999px; min-width: 18px; height: 18px; display: inline-flex;
+    align-items: center; justify-content: center; padding: 0 5px;
+  }
+
+  label { display: block; font-size: .76rem; color: var(--muted); margin-bottom: 4px; font-weight: 700; }
+  input[type="text"] {
+    width: 100%;
+    font-size: 1rem;
+    padding: 9px 11px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--ink);
+    transition: border-color .12s, box-shadow .12s;
+  }
+  input[type="text"]:focus {
+    outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(31,111,235,.15);
+  }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* ---- produkty vedle sebe ---- */
+  .products { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .prod { border-top: 3px solid var(--line); }
+  .prod--f1 { border-top-color: var(--f1); }
+  .prod--f2 { border-top-color: var(--f2); }
+
+  .prod-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .prod-head .field { flex: 1; }
+  .frac-icon {
+    width: 30px; height: 30px; border-radius: 8px; flex: none;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .prod--f1 .frac-icon { background: var(--f1-bg); color: var(--f1); }
+  .prod--f2 .frac-icon { background: var(--f2-bg); color: var(--f2); }
+  .pname-input { font-weight: 800; font-size: 1rem; }
+  .prod-hint { font-size: .72rem; color: var(--muted); margin: 6px 0 8px; }
+
+  .rows { display: flex; flex-direction: column; gap: 7px; }
+  .row { display: grid; grid-template-columns: 1fr auto 1fr auto auto; align-items: center; gap: 7px; }
+  .row .times { color: var(--muted); font-weight: 800; }
+  .row input { font-size: .95rem; padding: 7px 9px; }
+  .row .eq { color: var(--muted); font-size: .8rem; min-width: 70px; text-align: right; font-variant-numeric: tabular-nums; }
+  .btn-remove {
+    background: transparent; color: var(--loss); border: 0; cursor: pointer;
+    font-size: 1.1rem; line-height: 1; padding: 5px 7px; border-radius: 7px;
+  }
+  .btn-remove:hover { background: var(--loss-bg); }
+
+  .btn {
+    border: 0; cursor: pointer; font-weight: 700; font-size: .88rem;
+    border-radius: 9px; padding: 8px 13px; transition: background .12s;
+  }
+  .btn-light { background: #eef1f6; color: var(--ink); }
+  .btn-light:hover { background: #e4e8ef; }
+  .btn-ghost { background: transparent; color: var(--brand); padding: 5px 2px; margin-top: 7px; font-size: .85rem; }
+  .btn-ghost:hover { text-decoration: underline; }
+  .btn-primary { background: var(--brand); color: #fff; }
+  .btn-primary:hover { background: var(--brand-dark); }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+
+  /* ---- výsledek ---- */
+  .result-card { background: linear-gradient(180deg,#ffffff,#fbfcfe); }
+  .res-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .res-prod { border: 1px solid var(--line); border-left: 5px solid var(--line); border-radius: 10px; padding: 11px 13px; background: #fff; }
+  .res-prod--f1 { border-left-color: var(--f1); }
+  .res-prod--f2 { border-left-color: var(--f2); }
+  .res-prod .pname { font-weight: 800; font-size: .95rem; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .res-prod .pic { width: 24px; height: 24px; border-radius: 7px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
+  .res-prod--f1 .pic { background: var(--f1-bg); color: var(--f1); }
+  .res-prod--f2 .pic { background: var(--f2-bg); color: var(--f2); }
+  .res-line { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 0; }
+  .res-line .k { color: var(--muted); font-size: .85rem; }
+  .res-line .v { font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+  .res-line.big .v { font-size: 1.4rem; }
+  .res-prod--f1 .res-line.big .v { color: var(--f1); }
+  .res-prod--f2 .res-line.big .v { color: var(--f2); }
+
+  .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
+  .stat { border-radius: 10px; padding: 9px 8px 10px; text-align: center; }
+  .stat .label { font-size: .68rem; color: var(--muted); font-weight: 800; text-transform: uppercase; letter-spacing: .03em; }
+  .stat .num { font-size: 1.3rem; font-weight: 800; margin-top: 2px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .stat .sub { font-size: .85rem; font-weight: 700; margin-top: 1px; font-variant-numeric: tabular-nums; }
+  .stat.cost  { background: #f1f3f7; }
+  .stat.price { background: #eaf2ff; } .stat.price .num { color: var(--brand-dark); }
+  .stat.loss  { background: var(--loss-bg); } .stat.loss .num, .stat.loss .sub { color: var(--loss); }
+  .stat.yield { background: var(--good-bg); } .stat.yield .num, .stat.yield .sub { color: var(--good); }
+
+  .check { margin-top: 11px; padding: 9px 12px; border-radius: 9px; font-size: .85rem; font-weight: 700; display: flex; gap: 7px; align-items: center; }
+  .check.ok { background: var(--good-bg); color: var(--good); }
+  .check.bad { background: var(--warn-bg); color: var(--warn); }
+
+  details.help { margin-top: 9px; }
+  details.help summary { cursor: pointer; color: var(--brand); font-weight: 700; font-size: .82rem; }
+  details.help .body { font-size: .82rem; color: var(--muted); margin-top: 8px; }
+  details.help .body p { margin: 4px 0; }
+
+  @media (max-width: 720px) {
+    .grid2, .products, .res-grid { grid-template-columns: 1fr; }
+    .summary { grid-template-columns: 1fr 1fr; }
+  }
+  @media print {
+    body { background: #fff; }
+    .no-print, .toolbar { display: none !important; }
+    .card { box-shadow: none; break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Kalkulačka rozpuštění ztráty</h1>
+    <p>Celá nákupní cena suroviny se rozpustí do hotových produktů (odpad nemá hodnotu).</p>
+  </header>
+
+  <!-- VSTUP -->
+  <section class="card">
+    <h2><span class="badge">1</span> Přijatá surovina</h2>
+    <div class="grid2">
+      <div>
+        <label>Vstup (kg)</label>
+        <input type="text" inputmode="decimal" id="vstupKg" placeholder="0">
+      </div>
+      <div>
+        <label>Nákupní cena (Kč/kg)</label>
+        <input type="text" inputmode="decimal" id="cenaKg" placeholder="0">
+      </div>
+    </div>
+  </section>
+
+  <!-- PRODUKTY -->
+  <div class="products">
+    <section class="card prod prod--f1" data-product data-accent="f1">
+      <div class="prod-head">
+        <span class="frac-icon">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </span>
+        <div class="field">
+          <label>Produkt 1 – frakce</label>
+          <input type="text" class="pname-input" value="Řezaná surovina">
+        </div>
+      </div>
+      <div class="prod-hint">1. řádek = celé pytle (např. 20 × 13 kg) · 2. řádek = zbytek (např. 1 × 1,23 kg)</div>
+      <div class="rows"></div>
+      <button class="btn btn-ghost no-print add-row" type="button">+ přidat řádek</button>
+    </section>
+
+    <section class="card prod prod--f2" data-product data-accent="f2">
+      <div class="prod-head">
+        <span class="frac-icon">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="6" cy="6" r="1.4"/><circle cx="12" cy="6" r="1.4"/><circle cx="18" cy="6" r="1.4"/><circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/><circle cx="6" cy="18" r="1.4"/><circle cx="12" cy="18" r="1.4"/><circle cx="18" cy="18" r="1.4"/></svg>
+        </span>
+        <div class="field">
+          <label>Produkt 2 – frakce</label>
+          <input type="text" class="pname-input" value="Jemně řezaná surovina">
+        </div>
+      </div>
+      <div class="prod-hint">1. řádek = celé pytle (např. 2 × 20 kg) · 2. řádek = zbytek (např. 1 × 1,23 kg)</div>
+      <div class="rows"></div>
+      <button class="btn btn-ghost no-print add-row" type="button">+ přidat řádek</button>
+    </section>
+  </div>
+
+  <div class="toolbar no-print">
+    <button class="btn btn-light" type="button" id="btnReset">Vyčistit</button>
+    <button class="btn btn-primary" type="button" id="btnPrint">🖨 Vytisknout / uložit PDF</button>
+  </div>
+
+  <!-- VÝSLEDEK -->
+  <section class="card result-card">
+    <h2><span class="badge" style="background:var(--good)">✓</span> Výsledek</h2>
+
+    <div class="res-grid" id="resProducts"></div>
+
+    <div class="summary">
+      <div class="stat cost">
+        <div class="label">Náklad celkem</div>
+        <div class="num" id="rNaklad">–</div>
+        <div class="sub" id="rNakladSub">&nbsp;</div>
+      </div>
+      <div class="stat price">
+        <div class="label">Nová cena</div>
+        <div class="num" id="rNovaCena">–</div>
+        <div class="sub">po rozpuštění</div>
+      </div>
+      <div class="stat loss">
+        <div class="label">Ztráta</div>
+        <div class="num" id="rZtrataKg">–</div>
+        <div class="sub" id="rZtrataPct">–</div>
+      </div>
+      <div class="stat yield">
+        <div class="label">Výtěžnost</div>
+        <div class="num" id="rVyteznostKg">–</div>
+        <div class="sub" id="rVyteznostPct">–</div>
+      </div>
+    </div>
+
+    <div class="check ok" id="rCheck">–</div>
+
+    <details class="help no-print">
+      <summary>Jak se to počítá?</summary>
+      <div class="body">
+        <p><strong>Náklad celkem</strong> = vstup (kg) × nákupní cena (Kč/kg).</p>
+        <p><strong>Výtěžnost (kg)</strong> = součet všech kg produktů. <strong>Ztráta</strong> = vstup − výtěžnost.</p>
+        <p><strong>Nová cena/kg</strong> = náklad celkem ÷ výtěžnost — stejná pro obě frakce (ztráta se rozpouští podle hmotnosti).</p>
+        <p><strong>Hodnota produktu</strong> = kg × nová cena/kg. Součet hodnot vždy sedí na náklad celkem (poslední haléř se dorovná zaokrouhlením).</p>
+      </div>
+    </details>
+  </section>
+</div>
+
+<script>
+  // ikony frakcí (pro výsledkové karty)
+  const ICON_F1 = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>';
+  const ICON_F2 = '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><circle cx="6" cy="6" r="1.4"/><circle cx="12" cy="6" r="1.4"/><circle cx="18" cy="6" r="1.4"/><circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/><circle cx="6" cy="18" r="1.4"/><circle cx="12" cy="18" r="1.4"/><circle cx="18" cy="18" r="1.4"/></svg>';
+
+  const num = (s) => {
+    if (s == null) return 0;
+    const n = parseFloat(String(s).replace(/\s/g, '').replace(',', '.'));
+    return isFinite(n) ? n : 0;
+  };
+  const fmt = (n, dec) => (isFinite(n) ? n : 0).toLocaleString('cs-CZ', {
+    minimumFractionDigits: dec, maximumFractionDigits: dec
+  });
+  const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+  function makeRow(pocet = '', hmotnost = '') {
+    const div = document.createElement('div');
+    div.className = 'row';
+    div.innerHTML = `
+      <input type="text" inputmode="decimal" class="pocet" value="${pocet}" placeholder="Počet ks">
+      <span class="times">×</span>
+      <input type="text" inputmode="decimal" class="hmotnost" value="${hmotnost}" placeholder="Hmotnost kg">
+      <span class="eq" data-eq>= 0 kg</span>
+      <button class="btn-remove no-print" type="button" title="Odebrat řádek">×</button>
+    `;
+    div.querySelector('.btn-remove').addEventListener('click', () => { div.remove(); recalc(); });
+    div.querySelectorAll('input').forEach(i => i.addEventListener('input', recalc));
+    return div;
+  }
+
+  function initProducts() {
+    document.querySelectorAll('[data-product]').forEach(prod => {
+      const rowsEl = prod.querySelector('.rows');
+      rowsEl.innerHTML = '';
+      rowsEl.appendChild(makeRow()); // celé pytle
+      rowsEl.appendChild(makeRow()); // zbytek
+      prod.querySelector('.add-row').addEventListener('click', () => { rowsEl.appendChild(makeRow()); recalc(); });
+      prod.querySelector('.pname-input').addEventListener('input', recalc);
+    });
+  }
+
+  function recalc() {
+    const vstupKg = num(document.getElementById('vstupKg').value);
+    const cenaKg = num(document.getElementById('cenaKg').value);
+    const naklad = vstupKg * cenaKg;
+
+    const products = [];
+    document.querySelectorAll('[data-product]').forEach(prod => {
+      const name = prod.querySelector('.pname-input').value || 'Produkt';
+      const accent = prod.getAttribute('data-accent');
+      let kg = 0;
+      prod.querySelectorAll('.row').forEach(row => {
+        const sub = num(row.querySelector('.pocet').value) * num(row.querySelector('.hmotnost').value);
+        kg += sub;
+        row.querySelector('[data-eq]').textContent = '= ' + fmt(sub, 2) + ' kg';
+      });
+      products.push({ name, kg, accent });
+    });
+
+    const vystup = products.reduce((s, p) => s + p.kg, 0);
+    const ztrataKg = vstupKg - vystup;
+    const ztrataPct = vstupKg > 0 ? (ztrataKg / vstupKg) * 100 : 0;
+    const vyteznostPct = vstupKg > 0 ? (vystup / vstupKg) * 100 : 0;
+    const novaCena = vystup > 0 ? naklad / vystup : 0;
+
+    // hodnoty produktů s dorovnáním posledního haléře
+    let assigned = 0;
+    products.forEach((p, i) => {
+      if (i < products.length - 1) { p.hodnota = round2(p.kg * novaCena); assigned += p.hodnota; }
+      else { p.hodnota = round2(naklad - assigned); }
+    });
+
+    const wrap = document.getElementById('resProducts');
+    wrap.innerHTML = '';
+    products.forEach(p => {
+      const icon = p.accent === 'f2' ? ICON_F2 : ICON_F1;
+      const el = document.createElement('div');
+      el.className = 'res-prod res-prod--' + (p.accent || 'f1');
+      el.innerHTML = `
+        <div class="pname"><span class="pic">${icon}</span>${escapeHtml(p.name)}</div>
+        <div class="res-line big"><span class="k">Množství</span><span class="v">${fmt(p.kg, 2)} kg</span></div>
+        <div class="res-line"><span class="k">Cena za kg</span><span class="v">${fmt(novaCena, 4)} Kč</span></div>
+        <div class="res-line"><span class="k">Hodnota celkem</span><span class="v">${fmt(p.hodnota, 2)} Kč</span></div>
+      `;
+      wrap.appendChild(el);
+    });
+
+    document.getElementById('rNaklad').textContent = fmt(naklad, 2) + ' Kč';
+    document.getElementById('rNakladSub').textContent = fmt(vstupKg, 2) + ' kg vstup';
+    document.getElementById('rNovaCena').textContent = fmt(novaCena, 4) + ' Kč/kg';
+    document.getElementById('rZtrataKg').textContent = fmt(ztrataKg, 2) + ' kg';
+    document.getElementById('rZtrataPct').textContent = fmt(ztrataPct, 2) + ' %';
+    document.getElementById('rVyteznostKg').textContent = fmt(vystup, 2) + ' kg';
+    document.getElementById('rVyteznostPct').textContent = fmt(vyteznostPct, 2) + ' %';
+
+    const soucet = products.reduce((s, p) => s + p.hodnota, 0);
+    const check = document.getElementById('rCheck');
+    if (vystup <= 0 || naklad <= 0) {
+      check.className = 'check bad';
+      check.textContent = '⚠ Zadej vstup, cenu a množství produktů.';
+    } else if (vystup > vstupKg + 0.0001) {
+      check.className = 'check bad';
+      check.textContent = '⚠ Výstup (' + fmt(vystup, 2) + ' kg) je větší než vstup (' + fmt(vstupKg, 2) + ' kg) — zkontroluj zadání.';
+    } else {
+      check.className = 'check ok';
+      check.textContent = '✓ Součet hodnot produktů = ' + fmt(soucet, 2) + ' Kč (přesně sedí na vstupní náklad).';
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  document.getElementById('btnPrint').addEventListener('click', () => window.print());
+  document.getElementById('btnReset').addEventListener('click', () => {
+    document.getElementById('vstupKg').value = '';
+    document.getElementById('cenaKg').value = '';
+    document.querySelectorAll('[data-product]').forEach((prod, i) => {
+      prod.querySelector('.pname-input').value = i === 0 ? 'Řezaná surovina' : 'Jemně řezaná surovina';
+      const rowsEl = prod.querySelector('.rows');
+      rowsEl.innerHTML = '';
+      rowsEl.appendChild(makeRow());
+      rowsEl.appendChild(makeRow());
+    });
+    recalc();
+  });
+  document.getElementById('vstupKg').addEventListener('input', recalc);
+  document.getElementById('cenaKg').addEventListener('input', recalc);
+
+  initProducts();
+  recalc();
+</script>
+</body>
+</html>
